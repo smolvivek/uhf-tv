@@ -119,6 +119,20 @@ final class Library {
         }
     }
 
+    /** The reply to a channel-surf request: one item and where it sits in the list. */
+    static final class Pick {
+        final Item item;
+        final int index;
+        final int total;
+
+        Pick(JSONObject o) {
+            JSONObject row = o.optJSONObject("item");
+            item = row == null ? null : new Item(row);
+            index = o.optInt("index");
+            total = o.optInt("total");
+        }
+    }
+
     static List<Section> sections(String body) throws Exception {
         JSONArray list = new JSONObject(body).getJSONArray("sections");
         List<Section> sections = new ArrayList<>();
@@ -130,10 +144,15 @@ final class Library {
         return new Page(new JSONObject(body));
     }
 
-    private static String itemsUrl(String server, String category, String tag, int offset, int limit) {
+    static Pick pick(String body) throws Exception {
+        return new Pick(new JSONObject(body));
+    }
+
+    static String itemsUrl(String server, String category, String tag, boolean quick, int offset, int limit) {
         // Newest upload first: the TV is for watching what just came out.
         String url = server + "/api/items?category=" + category + "&limit=" + limit + "&offset=" + offset + "&order=newest";
         if (tag != null && !tag.isEmpty()) url += "&tag=" + tag;
+        if (quick) url += "&quick=1";
         return url;
     }
 
@@ -153,6 +172,14 @@ final class Library {
         int sectionIndex;
         /** A tag inside the section, or null for all of it. */
         String tag;
+        /** The header's Under 20 min toggle. */
+        boolean quick;
+        /** What the on-screen display calls the list: a section label or Search. */
+        String origin = "";
+        /** Set by Tune In: where in a video to start, 0..1, or -1 for the beginning. */
+        float startFraction = -1f;
+        /** True when the list holds a single Tune In pick rather than a section page. */
+        boolean pick;
         final List<Item> items = new ArrayList<>();
         int total;
         int index;
@@ -173,6 +200,10 @@ final class Library {
         void clear() {
             sections = new ArrayList<>();
             sectionIndex = 0;
+            tag = null;
+            origin = "";
+            startFraction = -1f;
+            pick = false;
             items.clear();
             total = 0;
             index = 0;
@@ -181,16 +212,24 @@ final class Library {
             wanted = -1;
         }
 
-        void setSection(int at) {
-            if (at == sectionIndex && !items.isEmpty()) return;
-            sectionIndex = Math.max(0, Math.min(at, Math.max(0, sections.size() - 1)));
+        /** Selects a section and clears its tag; true when the list has to be loaded again. */
+        boolean setSection(int at) {
+            int target = Math.max(0, Math.min(at, Math.max(0, sections.size() - 1)));
+            boolean same = target == sectionIndex;
+            boolean narrowed = tag != null;
+            if (same && !narrowed && (loading || !items.isEmpty())) return false;
+            sectionIndex = target;
             tag = null;
             items.clear();
             total = 0;
             index = 0;
             loading = false;
+            pick = false;
+            Section chosen = section();
+            origin = chosen == null ? "" : chosen.label;
             epoch++;
             wanted = -1;
+            return true;
         }
 
         /** Narrows the section to one of its tags; null shows all of it. */
@@ -198,6 +237,17 @@ final class Library {
             String next = at == null || at.isEmpty() ? null : at;
             if (next == null ? tag == null : next.equals(tag)) return;
             tag = next;
+            dropItems();
+        }
+
+        void setQuick(boolean on) {
+            if (quick == on) return;
+            quick = on;
+            dropItems();
+        }
+
+        /** Forgets the loaded rows without touching the section, tag or quick filter. */
+        void dropItems() {
             items.clear();
             total = 0;
             index = 0;
@@ -214,6 +264,40 @@ final class Library {
             index = 0;
             loading = false;
             tag = null;
+            pick = false;
+            origin = "Search";
+            epoch++;
+            wanted = -1;
+        }
+
+        /** Tune In plays one item on its own, joined part-way through. */
+        void loadPick(Pick chosen, String label) {
+            items.clear();
+            if (chosen.item != null) items.add(chosen.item);
+            total = items.size();
+            index = 0;
+            loading = false;
+            tag = null;
+            pick = true;
+            origin = label;
+            epoch++;
+            wanted = -1;
+        }
+
+        /**
+         * Takes over a section list fetched by the player's channel sidebar: playback continues in
+         * place, and channel up/down keeps walking the same section and tag.
+         */
+        void adoptSection(int at, String atTag, List<Item> rows, int count, String label, int atIndex) {
+            sectionIndex = Math.max(0, Math.min(at, Math.max(0, sections.size() - 1)));
+            tag = atTag == null || atTag.isEmpty() ? null : atTag;
+            items.clear();
+            items.addAll(rows);
+            total = count > 0 ? count : items.size();
+            index = Math.max(0, Math.min(atIndex, Math.max(0, items.size() - 1)));
+            loading = false;
+            pick = false;
+            origin = label == null ? "" : label;
             epoch++;
             wanted = -1;
         }
@@ -240,13 +324,12 @@ final class Library {
             final int startedAt = epoch;
             final int offset = items.size();
             loading = true;
-            Api.get(itemsUrl(server, section().id, tag, offset, PAGE), Library::page, (result, error) -> {
-                loading = false;
+            Api.get(itemsUrl(server, section().id, tag, quick, offset, PAGE), Library::page, (result, error) -> {
                 if (startedAt != epoch) {
-                    // The section changed while this was in flight: drop it and load the new one.
-                    load(done);
+                    // The section changed while this was in flight: a newer load owns the list now.
                     return;
                 }
+                loading = false;
                 if (error != null) {
                     done.onResult(null, error);
                     return;

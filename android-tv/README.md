@@ -1,71 +1,81 @@
 # UHF TV for Android TV
 
-The TV client for a UHF TV server: full screen, channel numbers, a dial, and a remote.
+The TV client for a UHF TV server. It is the web library, made for a remote: the same sidebar,
+header and channel list, with full-screen playback and television controls on top.
 
 It is a companion, not the library. Your UHF TV server holds the catalog (55,000+ items, live
-channels, everything you add in the web app); this app reads `/api/library` and `/api/items` from
-it and plays what you pick. Add sources to the server and they appear here without a new APK.
+channels, everything you add in the web app); this app reads `/api/library`, `/api/items` and
+`/api/search` from it and plays what you pick. Add sources to the server and they appear here
+without a new APK.
 
 ## What it looks like
 
-![The library: a section rail over the channels in it](screenshots/library.jpg)
+![The library: the web sidebar, header and channel list](screenshots/library.jpg)
 
-![Playing full screen](screenshots/playing.jpg)
+![The channel sidebar over full-screen playback](screenshots/sidebar.jpg)
 
-![First run: the address of the server](screenshots/server.jpg)
+![Playing full screen with the on-screen display](screenshots/playing.jpg)
 
-```
-┌──────────────────────────────────────────────────────────────┐
-│ UHF TV                                    LIBRARY            │
-│ [STYLE 348] [WATCHES  89] [DESIGN  318] [MOTORSPORT  209] …  │
-├──────────────────────────────────────────────────────────────┤
-│ ▮ thumb  How to sew a camp collar shirt              12M     │
-│ ▮ thumb  The 5 boots every man should own            18M     │
-│ …                                                            │
-└──────────────────────────────────────────────────────────────┘
-```
+The layout mirrors the web app at television size:
 
-Pick a section on the rail, walk the channels with the D-pad, press OK: it plays full screen.
-Sections that carry tags get a second rail — Films has All, Bollywood, Tollywood and Hollywood — and
-every list asks the server for the newest upload first, with the age under each title.
-After that it behaves like a television — channel up/down keeps moving through the section and the
-on-screen display fades in with the title, the section, the channel number and `LIVE` where it
-applies.
+- **Sidebar** — the tuning-scale mark and UHF TV on top, sections grouped under red headings, counts
+  at the right, and an active row in white. The active section's tags open beneath it, as on the
+  web (`Films › All · Bollywood · Tollywood · Hollywood`), and **SETTINGS · MENU** sits at the
+  bottom.
+- **Header** — the search box (`SEARCH LIBRARY [/]`), the **UNDER 20 MIN** filter and the red
+  **TUNE IN** button.
+- **Channel list** — hairline rows: a 4dp signal-red keyline and lighter panel on the row in use, a
+  16:9 thumbnail, the title over a mono capitals line with the `LIVE` badge, duration, channel and
+  age, and a right-aligned count strip above.
+
+Pick a section on the left, open its tags or the channel list on the right, press OK: it plays full
+screen. Lists ask the server for the newest upload first, and **TUNE IN** drops you into a random
+item from the section you are browsing, part-way through, like changing channel.
 
 ## Remote
 
-| Button | Browse | Playing |
-| --- | --- | --- |
-| `↑` `↓` | Move through channels | Next / previous channel |
-| `←` `→` | Move along the sections | Back / forward 10 seconds |
-| `OK` | Play the highlighted channel | Show or hide the on-screen display |
-| `CH+` `CH-` | Previous / next section | Next / previous channel |
-| `PAGE±` | Previous / next section | Next / previous channel |
-| `II` (play/pause) | — | Pause / resume |
-| `BACK` | Exit | Back to the library |
-| `SEARCH` | Search the library, then YouTube | — |
-| `MENU` | Server settings | Server settings |
+| Button | Browse | Playing | Channel sidebar open |
+| --- | --- | --- | --- |
+| `↑` `↓` | Move through sections or channels | Next / previous channel | Move through sections, tags or channels |
+| `←` | Move from the channel list to the sidebar | Open the channel sidebar | Close the sidebar (from the sidebar) |
+| `→` | Move from the sidebar into the channel list | Forward 10 seconds (video) | Move from the sidebar into the channel list |
+| `OK` | Select a section or tag; play a channel | Show or hide the on-screen display | Switch to the highlighted channel, in place |
+| `CH+` `CH-` · `PAGE±` | Previous / next section | Next / previous channel | Previous / next section |
+| `II` (play/pause) | — | Pause / resume | — |
+| `REW` `FF` | — | Back / forward 10 seconds | — |
+| `SEARCH` | Focus the search box (library, then YouTube) | Back to the library | Close the sidebar |
+| `MENU` | Server settings | Server settings | Server settings |
+| `BACK` | Leave search results, then exit | Back to the library | Close the sidebar |
 
 Some TV firmwares (Xiaomi Mi TV among them) keep `CH+`/`CH-` for their own tuner and never pass
 them to apps. `PAGE+`/`PAGE-` and the D-pad do the same thing, so the app still works there.
 
-## Search
+## Playing
 
-`SEARCH` on the rail, or the remote's search key, opens a box over the library. It asks
-`/api/search`, which runs the whole library — live channels included, films first — and falls back to
-YouTube for what the library does not hold. Those come back as ordinary items with `YouTube ·` in
-place of the channel name and play the same way. Results replace the list; `BACK` returns to the
-section you were on.
-
-## Playback
-
+- **The channel sidebar stays on top of the picture.** Press `←` while anything is playing: the
+  sidebar and channel list slide over the dimmed video and audio keeps going. Browse a section or
+  its tags, press `→` into the channel list, `↑↓` to a channel, `OK` — playback switches in place
+  without leaving the player. `←` on the sidebar or `BACK` closes it. Channel up/down then keeps
+  walking the section (and tag) you switched to.
+- **A television OSD.** `OK` shows or hides it: section and `CH 003 / 277` across the top, the title,
+  channel and `LIVE` or `AUTO NEXT` below, and for videos a progress bar with elapsed and total
+  time. `PAUSED` sits in the middle while paused, and the OSD stays up until you resume.
+- **Auto next.** Streams and YouTube videos move on to the next channel when they end.
 - **HLS and MP4** play in ExoPlayer (Media3), so they use the TV's hardware decoder. Per-stream
   `Referer`/`User-Agent` and the server's proxy are honoured.
 - **YouTube** plays in a WebView through the YouTube IFrame API, with its own chrome off: the
-  picture is the whole screen and the remote drives it.
+  picture is the whole screen and the remote drives it. If the owner has blocked embedding, the
+  dial skips ahead.
 - **Iframe embeds** load in a WebView.
 
-YouTube items take a few seconds to start buffering; the OSD is up while that happens.
+## Search
+
+`SEARCH` on the remote (or selecting the header box) focuses the search field and opens the
+keyboard. Submit a query and `/api/search` runs the whole library — live channels included, films
+first — and falls back to YouTube for what the library does not hold. Those come back as ordinary
+items with `YouTube ·` in place of the channel name and play the same way. Results replace the list
+and the count strip shows the totals; `BACK` clears the search and returns to the section you were
+on.
 
 ## Build
 
@@ -102,10 +112,13 @@ Tailscale. `MENU` gets you back to that screen.
 
 ## Talking to the server
 
-The app needs two things from your server:
+The app needs a few things from your server:
 
-- `GET /api/library` — the sections, their labels, groups and counts. New sections appear here.
-- `GET /api/items?category=…&limit=…&offset=…` — the channels in a section, paged.
+- `GET /api/library` — the sections, their labels, groups, tags and counts. New sections appear here.
+- `GET /api/items?category=…&tag=…&quick=…&order=newest&limit=…&offset=…` — the items in a section,
+  paged.
+- `GET /api/items?category=…&random=1` — one random item, for **TUNE IN**.
+- `GET /api/search?q=…` — the library, then YouTube.
 
 The server only answers to addresses listed in `UHF_ALLOWED_HOSTS`: put the **server's** address
 there, exactly as you type it on the TV (without `http://` or the port). Set it in the server's
@@ -142,13 +155,13 @@ URL it is given. Keep it on a network you trust, or put it behind Tailscale.
 
 | File | What it does |
 | --- | --- |
-| `MainActivity.java` | The library: section rail, channel list, D-pad focus |
-| `PlayerActivity.java` | Full screen playback and the on-screen display |
+| `MainActivity.java` | The library: web-style sidebar with nested tags, header, channel list, search, Tune In, D-pad focus |
+| `PlayerActivity.java` | Full screen playback, the OSD, auto-next and the channel sidebar overlay |
 | `SetupActivity.java` | The one setting: the server address |
-| `Library.java` | Models, JSON parsing, and the shared session (section, items, position) |
+| `Library.java` | Models, JSON parsing, and the shared session (section, tag, quick, items, position) |
 | `Api.java` | `HttpURLConnection` and a thread pool — no networking library |
 | `ImageLoader.java` | Thumbnails with an `LruCache` — no image library |
-| `Ui.java` | The design tokens, mirroring `app/globals.css` |
+| `Ui.java` | The design tokens and state drawables, mirroring `app/globals.css` and `components/ui.tsx` |
 
 No AndroidX UI toolkit, no Kotlin, no Compose: plain views, so it installs on Android 5.0 and up
 and runs comfortably on a 1 GB television.

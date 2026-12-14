@@ -233,9 +233,10 @@ serve it on the tailnet (`tailscale serve`, never `funnel`), add the tailnet nam
 
 ## Android TV
 
-The client lives in [`android-tv`](android-tv): full screen, a section rail, channel numbers and a
-remote that behaves like a television. Every release is a signed APK on the
-[releases page](https://github.com/smolvivek/uhf-tv/releases); the current one is **0.3.0** and it
+The client lives in [`android-tv`](android-tv): the same sidebar, header and channel list as the web
+app, sized for a television, with full-screen playback and a remote that behaves like a television.
+Every release is a signed APK on the
+[releases page](https://github.com/smolvivek/uhf-tv/releases); the current one is **0.4.0** and it
 runs on Android 5.0 and newer.
 
 **Install.** Put `app-release.apk` on the TV (Downloader, a USB stick, or `adb install -r`), open it
@@ -246,15 +247,24 @@ in the server's `UHF_ALLOWED_HOSTS` if you set one.
 `/api/items` for what is in them and `/api/search` for the search box, then plays what you choose.
 Add a source, a film channel or a tag on the server and it appears on the TV without a new APK.
 
+The library mirrors the web layout: sidebar with sections grouped under red headings, the active
+section's tags nested beneath it, the active row in white, then the header (search, **Under 20 min**,
+**Tune In**) and the hairline channel list with its signal-red keyline on the row in use. In the
+player `←` opens the channel sidebar over the playing picture — browse a section or tag, press `→`
+into its channel list and `OK` to switch channel in place, without leaving the player. Videos move on
+to the next channel when they end, and the on-screen display shows a progress bar, elapsed and total
+time, and a `PAUSED` badge.
+
 | Button | Browse | Playing |
 | --- | --- | --- |
-| `↑` `↓` | Move through channels | Next / previous channel |
-| `←` `→` | Move along sections and tags | Back / forward 10 seconds |
-| `OK` | Play the highlighted channel | Show or hide the on-screen display |
+| `↑` `↓` | Move through sections or channels | Next / previous channel |
+| `←` `→` | Move between sidebar and channel list | `←` opens the channel sidebar; `→` seeks forward 10 seconds (video) |
+| `OK` | Select a section or tag; play the highlighted channel | Show or hide the on-screen display; in the sidebar, switch channel |
 | `CH+` `CH-` · `PAGE±` | Previous / next section | Next / previous channel |
-| `SEARCH` | Search the library and YouTube | — |
+| `SEARCH` | Focus the search box (library, then YouTube) | Back to the library |
 | `II` (play/pause) | — | Pause / resume |
-| `BACK` | Exit | Back to the library |
+| `REW` `FF` | — | Back / forward 10 seconds |
+| `BACK` | Leave search results, then exit | Back to the library (closes the sidebar first) |
 | `MENU` | Server settings | Server settings |
 
 Some firmwares (Xiaomi Mi TV among them) keep `CH+`/`CH-` for their own tuner; `PAGE±` and the D-pad
